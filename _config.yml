@@ -110,3 +110,4 @@ exclude:
   - AGENTS.md
   - CLAUDE.md
   - FUTURE_IMPROVEMENTS.md
+  - HANDOFF.md

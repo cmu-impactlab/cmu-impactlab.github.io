@@ -13,10 +13,20 @@ suite — content changes are made almost entirely by editing YAML/Markdown data
 ## Local development
 
 ```bash
-./jekyll_serve.sh   # runs `jekyll serve` inside jekyll/jekyll:3 Docker container, --net=host
+./jekyll_serve.sh   # jekyll serve (live reload) in the bretfisher/jekyll Docker image
 ```
 Site is then served at http://127.0.0.1:4000/. There's no Node/npm build step — Jekyll handles
 Sass compilation (`style.scss` → site CSS) and Liquid templating directly.
+
+One-off build to check a change (what agents should run; output lands in `_site/`):
+```bash
+docker run --rm -v "$PWD":/site -v jekyll-bundle:/usr/local/bundle --entrypoint sh \
+  bretfisher/jekyll:latest -c 'cd /site && bundle exec jekyll build 2>&1 | grep -iE "error|done"'
+```
+**Never use `--net=host`**: IPv6 is broken on the lab network and Bundler then times out reaching
+rubygems.org. The `jekyll-bundle` volume caches gems (add `bundle install --quiet &&` before
+`bundle exec` if gems are missing). The `DidYouMean::SPELL_CHECKERS` deprecation line is harmless.
+Then grep the generated HTML in `_site/` to confirm the change rendered.
 
 Alternative (non-Docker) local setup, per README: install Ruby, `gem install github-pages`
 (mirrors the GitHub Pages gem set), then `jekyll serve`.
@@ -25,7 +35,15 @@ CI (`.gitlab-ci.yml`) just runs `jekyll build -d public` on the `master` branch 
 itself does the equivalent build/deploy on push, no separate deploy step to trigger manually.
 
 There are no automated tests, linters, or CI checks beyond the Jekyll build succeeding. Verifying
-a change means running `jekyll serve` and checking the rendered page in a browser.
+a change means building and checking the rendered page (grep `_site/`, or headless Chrome:
+`google-chrome --headless --dump-dom` / `--screenshot` against `python3 -m http.server` run in
+`_site/`, since pages use root-relative asset paths).
+
+**Working conventions**: don't commit or push unless the user asks; when they do, stage only the
+files you changed (`.codex`, `index1.html`, `logo.svg`, `favicon.png` and
+`_layouts/project.html.old` are long-standing untracked files that are not part of the site).
+Agent docs (`AGENTS.md`, `CLAUDE.md`, `FUTURE_IMPROVEMENTS.md`, `HANDOFF.md`) are listed in
+`_config.yml` `exclude:` so they aren't published; add any new notes file there too.
 
 ## Content model (the main thing to know)
 
@@ -70,9 +88,23 @@ collection entries from the build.
 **PDFs**: papers are self-hosted in `pdfs/` and referenced from front matter as
 `pdf: '/pdfs/<File_Name>.pdf'` (not linked out to the publisher).
 
-**Images**: member photos go in `images/members/` (square, ideally 165×165px); publication
-images/thumbnails in `images/pubs/` (thumbnail: 16:9 @ ≥300px wide; hero image: 3:2 aspect);
-project images in `images/projects/`.
+**Images**: member photos go in `images/members/` (square 400×400 JPEG, `<id>.jpg`;
+`dummy.png` is the placeholder for people who don't want a photo shown); publication figures in
+`images/pubs/` (a cropped paper figure, 700px wide, used for both `image` and `thumbnail`);
+project images in `images/projects/` (original + `<name>_thumb.jpg`, 400px wide).
+
+**Publications page** groups papers under year headings (`<h2 class="pub-year" id="y2025">`)
+derived from `date`, newest first.
+
+**Get Involved page** (`join/index.html`, URL `/join/`, nav item GET INVOLVED): the student path
+goes through the "Read First" Google Doc (`_config.yml` → `join.expectations_url`), which contains
+the application form; **don't link the application form directly anywhere on the site** — the
+user wants students to find it in the doc. The homepage has a matching "Want to collaborate with
+us?" box with a SURA/QSIURP note linking `/join/#sura-qsiurp`. Styles in `_sass/_join.scss`.
+
+**Navbar**: between 768px and 1199px the menu drops to its own line below the logo (see the
+`max-width: 1199px` blocks in `style.scss`); otherwise the ~400px logo covers the first menu
+items. Keep this in mind when adding or renaming nav items.
 
 ## Adding content (the common tasks)
 
@@ -106,7 +138,9 @@ project images in `images/projects/`.
 - `members/index.html`, `projects/index.html`, `publications/index.html` — the roster/listing
   pages, grouped and filtered by `status` (members) using Liquid `where`/`sort` filters over
   `site.data.members` / `site.projects` / `site.publications`.
+- `_includes/open_positions.html` — open positions (`mode="full"` on `/join/`, `mode="teaser"`
+  in the homepage box); includes the client-side expiry script.
 - `_sass/*.scss`, compiled together via `style.scss` — one partial per concern
-  (`_members`, `_publications`, `_home`, `_highlights`, `_svg-icons`, `_variables`, `_reset`).
+  (`_members`, `_publications`, `_home`, `_highlights`, `_join`, `_svg-icons`, `_variables`, `_reset`).
 - Front-end JS dependencies (jQuery, Bootstrap) are vendored via Bower into `bower_components/`
   (`bower.json`) — there is no npm/webpack pipeline.

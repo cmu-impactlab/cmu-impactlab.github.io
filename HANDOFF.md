@@ -68,7 +68,5 @@ different folder). Not published (excluded in `_config.yml`).
 - Papers still without a DOI once published: MASP-UNet, Thermal Navigability (VCIP, Dec 2026),
   LEAN (DICTA, Dec 2026), Tesseract Demo, graphwalker (workshop), LeadKAN. Ask the user for DOIs
   or look them up on Crossref; also drop "(to appear)" from their citation/BibTeX then.
-- Uncommitted at handoff: `images/members/ma1.png` was modified by the user (not by an agent);
-  leave it to them unless asked.
 - Ideas the user hasn't decided on: see `FUTURE_IMPROVEMENTS.md` (year jump links, showing
   project periods, hidden `past_collab` members, degree years).
